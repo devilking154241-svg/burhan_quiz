@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Burhan Quiz</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: one centred column (max 640px). Home = category grid; quiz = progress, timer bar, question, four keycap options. Colour per subject via --h. */
+:root{
+  --bg:#F1F4FA; --surface:#FFFFFF; --fg:#141B3A; --muted:#566080; --line:#D5DCEE;
+  --accent:#0B8F6E; --accent-fg:#FFFFFF; --gold:#B87900;
+  --good:#0F7A58; --good-bg:#DCF4E9; --bad:#B3261E; --bad-bg:#FBE2E0;
+  --cat-l:40%; --mark-fg:#FFFFFF;
+  --display:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1226; --surface:#161D38; --fg:#E8ECFA; --muted:#9BA5C9; --line:#283159;
+    --accent:#2FD3A5; --accent-fg:#06281F; --gold:#F6C453;
+    --good:#4BE0A8; --good-bg:#12362E; --bad:#FF8F85; --bad-bg:#3D1B22;
+    --cat-l:62%; --mark-fg:#0D1226; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1226; --surface:#161D38; --fg:#E8ECFA; --muted:#9BA5C9; --line:#283159;
+  --accent:#2FD3A5; --accent-fg:#06281F; --gold:#F6C453;
+  --good:#4BE0A8; --good-bg:#12362E; --bad:#FF8F85; --bad-bg:#3D1B22;
+  --cat-l:62%; --mark-fg:#0D1226; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--body); font-size:16px; line-height:1.5;
+  padding-block:20px 40px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#app{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:18px;animation:in .25s ease-out}
+@keyframes in{from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* home */
+.eyebrow{margin:0;font-size:.75rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{margin:2px 0 4px;font-family:var(--display);font-weight:800;font-size:clamp(2.6rem,12vw,4rem);line-height:1;letter-spacing:-.01em;text-wrap:balance}
+h1 span{color:var(--accent)}
+.lead{margin:0;color:var(--muted);max-width:46ch}
+.rules{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.rules li{padding:4px 12px;border:1px solid var(--line);border-radius:999px;font-size:.85rem;font-weight:700;background:var(--surface)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.tile{
+  --c:hsl(var(--h) 68% var(--cat-l));
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-width:0;
+  padding:14px;background:var(--surface);border:2px solid var(--line);border-radius:16px;
+  transition:transform .12s,border-color .12s;
+}
+.tile:hover{border-color:var(--c);transform:translateY(-2px)}
+.mark{
+  display:grid;place-items:center;width:44px;height:44px;margin-bottom:8px;border-radius:12px;
+  background:var(--c);color:var(--mark-fg);font-family:var(--display);font-weight:800;font-size:1.3rem;
+}
+.tname{font-family:var(--display);font-weight:800;font-size:1.25rem;line-height:1.1}
+.tsub{font-size:.8rem;color:var(--muted);font-weight:600}
+.tbest{margin-top:6px;font-size:.78rem;font-weight:800;color:var(--gold)}
+.credit{margin:6px 0 0;font-size:.8rem;color:var(--muted)}
+
+/* quiz */
+.qhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.stats{display:flex;gap:14px;font-size:.9rem;color:var(--muted);font-weight:700}
+.stats b{color:var(--fg);font-family:var(--display);font-size:1.15rem;font-variant-numeric:tabular-nums}
+.ghost{padding:6px 14px;background:transparent;border:2px solid var(--line);border-radius:999px;font-weight:800;font-size:.9rem}
+.ghost:hover:not(:disabled){border-color:var(--accent)}
+.ghost:disabled{opacity:.4;cursor:default}
+.prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.progfill{height:100%;background:var(--accent);border-radius:99px}
+.qmeta{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-size:.85rem;font-weight:800;color:var(--muted)}
+.timer{font-family:var(--display);font-size:1.5rem;color:var(--fg);font-variant-numeric:tabular-nums}
+.tbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+#tfill{height:100%;width:100%;background:var(--accent);border-radius:99px}
+.tbar.low #tfill{background:var(--bad)}
+.question{margin:4px 0 2px;font-family:var(--display);font-weight:700;font-size:clamp(1.4rem,5.5vw,1.9rem);line-height:1.2;text-wrap:balance}
+.opts{display:grid;gap:10px}
+.opt{
+  display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;min-width:0;text-align:left;
+  padding:12px 14px;background:var(--surface);border:2px solid var(--line);border-radius:14px;font-weight:700;
+  transition:border-color .12s,background .12s;
+}
+.opt span{min-width:0;overflow-wrap:anywhere}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+kbd{
+  display:grid;place-items:center;width:32px;height:32px;border:2px solid var(--line);border-bottom-width:4px;border-radius:8px;
+  font:800 .85rem var(--display);color:var(--muted);background:var(--bg);
+}
+.opt:disabled{cursor:default}
+.opt.correct{border-color:var(--good);background:var(--good-bg)}
+.opt.correct kbd{border-color:var(--good);color:var(--good)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.wrong kbd{border-color:var(--bad);color:var(--bad)}
+.opt.gone{opacity:.3;text-decoration:line-through}
+.fb{min-height:1.5em;margin:0;font-weight:700}
+.fb .ok{color:var(--good)}
+.fb .no{color:var(--bad)}
+.fb small{display:block;margin-top:2px;font-weight:600;color:var(--muted);font-size:.88rem}
+.actions{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.primary{
+  padding:12px 22px;background:var(--accent);color:var(--accent-fg);border:0;border-radius:14px;
+  font-family:var(--display);font-weight:800;font-size:1.1rem;
+}
+.primary:hover{filter:brightness(1.07)}
+
+/* result */
+.score{
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:24px 16px;text-align:center;
+  background:var(--surface);border:2px solid var(--line);border-radius:20px;
+}
+.score .big{font-family:var(--display);font-weight:800;font-size:4.5rem;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.score .unit{font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-size:.8rem}
+.score .msg{margin:10px 0 0;font-family:var(--display);font-weight:700;font-size:1.3rem;text-wrap:balance}
+.newbest{margin-top:8px;padding:2px 12px;border-radius:99px;background:var(--gold);color:var(--bg);font-weight:800;font-size:.8rem}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0}
+.facts div{padding:12px 8px;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+.facts dt{font-size:.75rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.facts dd{margin:0;font-family:var(--display);font-weight:800;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.review{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.review li{padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:.92rem}
+.review b{color:var(--good)}
+h3{margin:6px 0 0;font-family:var(--display);font-size:1.15rem}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+
+/* mode switch + stages */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:var(--line);border-radius:14px}
+.mode{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 10px;border:0;border-radius:11px;background:transparent;font-family:var(--display);font-weight:800;font-size:1.05rem;line-height:1.1;color:var(--muted)}
+.mode small{font-family:var(--body);font-weight:700;font-size:.72rem}
+.mode.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+@media (prefers-reduced-motion: reduce){#app{animation:none}.tile,.opt{transition:none}}
+</style>
+
+<meta name="theme-color" content="#0D1226">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{color-scheme:light}body{margin:0}</style>
+</head>
+<body>
+<main id="app"></main>
+
+<script>
+(function(){
+"use strict";
+var TIME=20, COUNT=10;
+
+/* Question format: [sawal, sahi jawab, [teen ghalat jawab], note (optional)] */
+var CATS=[
+{id:"math",name:"Riyazi",sub:"Math",glyph:"∑",h:225,qs:[
+["15 × 12 kitne hote hain?","180",["150","170","190"]],
+["144 ka square root kya hai?","12",["10","14","16"]],
+["Kisi bhi triangle ke teeno angles ka jama kitna hota hai?","180°",["90°","270°","360°"]],
+["2 se 20 tak kitne prime numbers hain?","8",["6","7","9"],"2, 3, 5, 7, 11, 13, 17, 19"],
+["240 ka 25% kitna hai?","60",["40","50","80"]],
+["Circle ke area ka formula kya hai?","πr²",["2πr","πd","r² / 2"]],
+["7² + 3² kitne hote hain?","58",["52","60","64"],"49 + 9 = 58"],
+["Aik din mein kitne seconds hote hain?","86,400",["3,600","14,400","1,440"],"24 × 60 × 60 = 86,400"],
+["Agar x + 15 = 42 ho to x kitna hoga?","27",["25","28","57"]],
+["3/4 ka decimal kya hai?","0.75",["0.34","0.7","0.43"]],
+["Hexagon ke kitne sides hote hain?","6",["5","7","8"]],
+["Right angled triangle ke do sides 3 aur 4 hain, teesra side (hypotenuse) kitna hoga?","5",["6","7","4.5"],"Pythagoras: 9 + 16 = 25, aur √25 = 5"],
+["4 aur 6 ka LCM kya hai?","12",["10","18","24"]]
+]},
+{id:"islam",name:"Islamiyat",sub:"Islam",glyph:"☪︎",h:165,qs:[
+["Quran Pak mein kitni surahs hain?","114",["110","120","99"]],
+["Islam ke arkan kitne hain?","5",["4","6","7"],"Kalma, Namaz, Roza, Zakat, Hajj"],
+["Quran ki sab se chhoti surah kaun si hai?","Al-Kausar",["Al-Ikhlas","Al-Falaq","An-Nas"],"Surah Al-Kausar sirf 3 ayaat ki hai."],
+["Quran ki sab se lambi surah kaun si hai?","Al-Baqarah",["Al-Imran","An-Nisa","Al-Maidah"]],
+["Nabi Muhammad ﷺ ki wiladat kis shehar mein hui?","Makkah",["Madina","Taif","Jeddah"]],
+["Pehli wahi kis jagah nazil hui?","Ghar-e-Hira",["Ghar-e-Saur","Masjid-e-Nabawi","Kaaba"]],
+["Nabi ﷺ ne Makkah se hijrat kis shehar ki taraf ki?","Madina",["Taif","Habsha","Yemen"]],
+["Pehle khalifa-e-rashid kaun the?","Hazrat Abu Bakr Siddique (RA)",["Hazrat Umar (RA)","Hazrat Usman (RA)","Hazrat Ali (RA)"]],
+["Khana Kaaba ki tameer kin nabiyon ne ki?","Hazrat Ibrahim aur Hazrat Ismail (AS)",["Hazrat Nooh (AS)","Hazrat Musa (AS)","Hazrat Dawood (AS)"]],
+["Hazrat Yusuf (AS) ke walid ka naam kya tha?","Hazrat Yaqub (AS)",["Hazrat Ishaq (AS)","Hazrat Ibrahim (AS)","Hazrat Ismail (AS)"]],
+["Din ki paanch farz namazon ki total farz rakaat kitni hain?","17",["15","20","12"],"Fajr 2, Zuhr 4, Asr 4, Maghrib 3, Isha 4"],
+["Zakat maal ka kitna hissa hota hai?","2.5%",["5%","10%","1%"]]
+]},
+{id:"science",name:"Science",sub:"Science",glyph:"⚛︎",h:280,qs:[
+["Paani ka chemical formula kya hai?","H₂O",["CO₂","O₂","NaCl"]],
+["Aik balig insaan ke jism mein kitni haddiyan hoti hain?","206",["106","306","250"]],
+["Suraj se sab se qareeb sayara kaun sa hai?","Mercury (Utarid)",["Venus","Earth","Mars"]],
+["Roshni ki raftar taqreeban kitni hai?","3 lakh km har second",["3 hazar km har second","30 lakh km har second","1 lakh km har second"]],
+["Paudhe photosynthesis mein kaun si gas lete hain?","Carbon dioxide",["Oxygen","Nitrogen","Hydrogen"]],
+["Hamare nizam-e-shamsi ka sab se bara sayara kaun sa hai?","Jupiter",["Saturn","Neptune","Earth"]],
+["Insani dil ke kitne chambers hote hain?","4",["2","3","6"]],
+["Sona (Gold) ka chemical symbol kya hai?","Au",["Go","Ag","Gd"]],
+["Normal pressure par paani kitne °C par ubalta hai?","100°C",["90°C","80°C","120°C"]],
+["Insani jism ka sab se bara organ kaun sa hai?","Jild (Skin)",["Jigar","Dil","Phephray"]],
+["Aik balig insaan ke kitne dant hote hain?","32",["28","30","36"]],
+["Sodium ka chemical symbol kya hai?","Na",["So","S","Sd"]]
+]},
+{id:"computer",name:"Computer",sub:"Technology",glyph:"&lt;/&gt;",h:195,qs:[
+["CPU ka poora naam kya hai?","Central Processing Unit",["Central Program Unit","Computer Personal Unit","Control Processing Utility"]],
+["HTML ka matlab kya hai?","HyperText Markup Language",["High Text Machine Language","HyperTool Making Language","Home Tool Markup Language"]],
+["Aik byte mein kitne bits hote hain?","8",["4","16","10"]],
+["In mein se input device kaun sa hai?","Keyboard",["Monitor","Printer","Speaker"]],
+["World Wide Web kis ne banayi?","Tim Berners-Lee",["Bill Gates","Steve Jobs","Mark Zuckerberg"]],
+["Python kya hai?","Programming language",["Web browser","Operating system","Antivirus"]],
+["RAM ka poora naam kya hai?","Random Access Memory",["Read Active Memory","Rapid Access Machine","Random Action Module"]],
+["Google Chrome kya hai?","Web browser",["Search engine company","Programming language","Operating system"]],
+["Keyboard par Ctrl + Z ka kaam kya hai?","Undo",["Copy","Paste","Save"]],
+["Web page ko design aur style dene ke liye kya use hota hai?","CSS",["SQL","PHP","XML"]],
+["Aik KB mein kitne bytes hote hain?","1024",["1000","512","2048"]],
+["URL ka matlab kya hai?","Uniform Resource Locator",["Universal Reading Link","United Resource Line","Uniform Route Language"]]
+]},
+{id:"pakistan",name:"Pakistan",sub:"General Knowledge",glyph:"★",h:105,qs:[
+["Pakistan ke qaumi shayar kaun hain?","Allama Muhammad Iqbal",["Mirza Ghalib","Faiz Ahmed Faiz","Ahmed Faraz"]],
+["Pakistan kis tareekh ko azad hua?","14 August 1947",["23 March 1940","11 September 1948","6 September 1965"]],
+["Quaid-e-Azam ka poora naam kya tha?","Muhammad Ali Jinnah",["Liaquat Ali Khan","Muhammad Ali Bogra","Ghulam Muhammad"]],
+["Pakistan ka darul hukumat kaun sa hai?","Islamabad",["Karachi","Lahore","Rawalpindi"]],
+["Pakistan ka qaumi phool kaun sa hai?","Chambeli (Jasmine)",["Gulab","Sooraj mukhi","Kanwal"]],
+["Pakistan ka sab se bara shehar kaun sa hai?","Karachi",["Lahore","Faisalabad","Islamabad"]],
+["Pakistan ki sab se unchi choti kaun si hai?","K2",["Nanga Parbat","Tirich Mir","Rakaposhi"],"K2 duniya ki doosri sab se unchi choti bhi hai."],
+["Pakistan ka qaumi janwar kaun sa hai?","Markhor",["Sher","Hiran","Cheeta"]],
+["Pakistan ka sab se lamba darya kaun sa hai?","Darya-e-Sindh",["Darya-e-Ravi","Darya-e-Jhelum","Darya-e-Chenab"]],
+["Qarardad-e-Pakistan kis tareekh ko pesh hui?","23 March 1940",["14 August 1947","25 December 1876","11 August 1947"]],
+["Pakistan mein kitne sooby hain?","4",["3","5","6"],"Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan"],
+["Pakistan ka qaumi tarana kis ne likha?","Hafeez Jalandhari",["Allama Iqbal","Josh Malihabadi","Faiz Ahmed Faiz"]]
+]},
+{id:"history",name:"Tareekh",sub:"History",glyph:"◷",h:28,qs:[
+["Pehli jang-e-azeem kis saal shuru hui?","1914",["1905","1918","1939"]],
+["Ehram-e-Misr (Pyramids) kis mulk mein hain?","Misr (Egypt)",["Iraq","Libya","Sudan"]],
+["Taj Mahal kis badshah ne banwaya?","Shah Jahan",["Akbar","Aurangzeb","Babur"]],
+["Mughal saltanat ka bani kaun tha?","Babur",["Akbar","Humayun","Shah Jahan"]],
+["Great Wall of China kis mulk mein hai?","China",["Japan","Mongolia","Korea"]],
+["Chand par qadam rakhne wala pehla insaan kaun tha?","Neil Armstrong",["Buzz Aldrin","Yuri Gagarin","Michael Collins"]],
+["Dusri jang-e-azeem kis saal khatam hui?","1945",["1939","1942","1950"]],
+["Sultan Salahuddin Ayyubi ne Baitul Maqdis kis saal fatah kiya?","1187",["1099","1258","1453"]],
+["Lahore ki Badshahi Masjid kis mughal badshah ne banwai?","Aurangzeb Alamgir",["Akbar","Jahangir","Shah Jahan"]],
+["Sultan Muhammad Fateh ne Constantinople kis saal fatah kiya?","1453",["1299","1526","1683"]],
+["Mona Lisa ki mashhoor painting kis ne banayi?","Leonardo da Vinci",["Picasso","Michelangelo","Van Gogh"]],
+["Rakbe ke lihaz se sab se bara barr-e-azam kaun sa hai?","Asia",["Africa","North America","Europe"]]
+]},
+{id:"cricket",name:"Cricket",sub:"Sports",glyph:"◉",h:350,qs:[
+["Cricket ki team mein field par kitne khilari hote hain?","11",["9","10","12"]],
+["Pakistan ne cricket World Cup kis saal jeeta?","1992",["1987","1996","1999"]],
+["1992 ke World Cup mein Pakistan ke captain kaun the?","Imran Khan",["Wasim Akram","Javed Miandad","Inzamam-ul-Haq"]],
+["Pakistan ne T20 World Cup kis saal jeeta?","2009",["2007","2012","2016"]],
+["Shoaib Akhtar ko kis laqab se jana jata hai?","Rawalpindi Express",["Boom Boom","Sultan of Swing","Lala"]],
+["Aik over mein kitni legal balls hoti hain?","6",["4","5","8"]],
+["Antarrashtriya cricket mein sab se zyada 100 centuries kis ne banayi?","Sachin Tendulkar",["Ricky Ponting","Virat Kohli","Jacques Kallis"]],
+["Shahid Afridi ka mashhoor laqab kya hai?","Boom Boom",["Rawalpindi Express","Little Master","Captain Cool"]],
+["Pakistan ne ICC Champions Trophy kis saal jeeti?","2017",["2009","2013","2021"]],
+["Cricket mein wicket par kitni stumps hoti hain?","3",["2","4","5"]],
+["Wasim Akram ko kis naam se pukara jata hai?","Sultan of Swing",["Rawalpindi Express","Boom Boom","Master Blaster"]],
+["Cricket pitch ki lambai kitni hoti hai?","22 yards",["20 yards","25 yards","30 yards"]]
+]}
+];
+
+var EXTRA={
+islam:[
+["Quran Pak kitne paaron (juz) mein taqseem hai?","30",["20","25","40"]],
+["Hajj kis Islami mahine mein hota hai?","Zil Hijjah",["Muharram","Ramzan","Rajab"]],
+["Islami (Hijri) saal ka pehla mahina kaun sa hai?","Muharram",["Safar","Rabi-ul-Awwal","Ramzan"]],
+["Nabi Muhammad ﷺ ke walid ka naam kya tha?","Hazrat Abdullah",["Abu Talib","Abdul Muttalib","Abu Lahab"]],
+["Youm-e-Ashura Muharram ki kaun si tareekh ko hota hai?","10 Muharram",["1 Muharram","15 Muharram","27 Muharram"]],
+["Shab-e-Qadr kis mahine mein aati hai?","Ramzan",["Shaban","Rajab","Muharram"]],
+["Hazrat Bilal (RA) kis kaam ke liye mashhoor hain?","Islam ke pehle muazzin (azaan dene wale)",["Pehle khalifa","Pehle sipah salar","Pehle qazi"]],
+["Sab se pehle Islam qabool karne wali khatoon kaun thin?","Hazrat Khadija (RA)",["Hazrat Aisha (RA)","Hazrat Fatima (RA)","Hazrat Hafsa (RA)"]],
+["Ghazwa-e-Badr kis Hijri saal mein hua?","2 Hijri",["1 Hijri","3 Hijri","5 Hijri"]],
+["Qibla badalne se pehle musalman kis ki taraf rukh karke namaz parhte the?","Baitul Maqdis (Masjid-e-Aqsa)",["Masjid-e-Nabawi","Masjid-e-Quba","Taif"]]
+],
+science:[
+["Hawa mein sab se zyada kaun si gas hoti hai?","Nitrogen",["Oxygen","Carbon dioxide","Argon"],"Hawa mein taqreeban 78% nitrogen hoti hai."],
+["Khoon ka rang surkh kis ki wajah se hota hai?","Haemoglobin",["Chlorophyll","Insulin","Keratin"]],
+["Hawa mein awaz ki raftar taqreeban kitni hoti hai?","343 meter har second",["100 meter har second","3,000 meter har second","150 meter har second"]],
+["Kaun sa sayara surkh sayara kehlata hai?","Mars",["Venus","Jupiter","Mercury"]],
+["Peshab banane wala organ kaun sa hai?","Gurday (Kidneys)",["Jigar","Dil","Phephray"]],
+["Dhanak (Rainbow) mein kitne rang hote hain?","7",["5","6","8"]],
+["Namak (table salt) ka chemical naam kya hai?","Sodium chloride",["Sodium carbonate","Potassium chloride","Calcium chloride"]],
+["Kashish-e-saqal (Gravity) ka qanoon kis scientist se mansoob hai?","Isaac Newton",["Albert Einstein","Galileo","Thomas Edison"]],
+["In mein se doodh pilane wala janwar (mammal) kaun sa hai?","Whale",["Shark","Frog","Eagle"]],
+["Zameen suraj ke gird taqreeban kitne din mein ek chakkar poora karti hai?","365 din",["300 din","400 din","500 din"]]
+],
+computer:[
+["Mouse kis qism ka device hai?","Input device",["Output device","Storage device","Power device"]],
+["WWW ka poora naam kya hai?","World Wide Web",["Wide World Web","World Wire Web","Web Wide World"]],
+["Android operating system kaun si company banati aur sambhalti hai?","Google",["Apple","Microsoft","Samsung"]],
+["Windows operating system kis company ka hai?","Microsoft",["Apple","Google","IBM"]],
+["Binary system mein kitne digits istemal hote hain?","2 (0 aur 1)",["8","10","16"]],
+["USB ka poora naam kya hai?","Universal Serial Bus",["United Serial Bus","Universal System Bus","Unique Serial Bus"]],
+["Email address mein @ ko kya kehte hain?","At sign",["Hash","Dollar","Star"]],
+["JPG aur PNG kis qism ki files hain?","Images (tasaweer)",["Video","Audio","Documents"]],
+["SSD ka poora naam kya hai?","Solid State Drive",["Super Speed Disk","Solid Storage Device","Safe Save Drive"]],
+["Internet par kisi website ka address kis mein likha jata hai?","Browser ki address bar",["Keyboard","Mouse","Printer"]]
+],
+pakistan:[
+["Pakistan ka sarkari qaumi khel kaun sa hai?","Field hockey",["Cricket","Kabaddi","Squash"],"Cricket sab se mashhoor hai, lekin sarkari qaumi khel field hockey hai."],
+["Pakistan ka qaumi phal kaun sa hai?","Aam (Mango)",["Seb","Kela","Angoor"]],
+["Pakistan ka qaumi libaas kaun sa hai?","Shalwar Kameez",["Pant shirt","Sherwani","Lehenga"]],
+["Rakbe ke lihaz se Pakistan ka sab se bara sooba kaun sa hai?","Balochistan",["Punjab","Sindh","Khyber Pakhtunkhwa"]],
+["Aabadi ke lihaz se Pakistan ka sab se bara sooba kaun sa hai?","Punjab",["Sindh","Khyber Pakhtunkhwa","Balochistan"]],
+["Pakistan ki qaumi zaban kaun si hai?","Urdu",["Punjabi","Sindhi","Pashto"]],
+["Quaid-e-Azam ka mazar kis shehar mein hai?","Karachi",["Lahore","Islamabad","Multan"]],
+["Minar-e-Pakistan kis shehar mein hai?","Lahore",["Karachi","Islamabad","Peshawar"]],
+["Pakistan ne atomi tajurbe (nuclear tests) kis saal kiye?","1998",["1990","2001","1985"]],
+["Faisal Masjid kis shehar mein hai?","Islamabad",["Lahore","Karachi","Rawalpindi"]]
+],
+history:[
+["Sikandar-e-Azam kis ilaqe ka badshah tha?","Macedonia",["Rome","Persia","Misr"]],
+["Titanic jahaz kis saal doob gaya?","1912",["1905","1920","1898"]],
+["Berlin ki deewar kis saal giri?","1989",["1961","1975","1991"]],
+["French Revolution kis saal shuru hui?","1789",["1689","1815","1848"]],
+["Amrika ki azadi ka elan kis saal hua?","1776",["1789","1812","1865"]],
+["Plassey ki jang kis saal hui?","1757",["1857","1707","1799"]],
+["Sultan Tipu ki shahadat kis saal hui?","1799",["1757","1857","1764"]],
+["Muhammad bin Qasim ne Sindh par kis sadi mein hamla kiya?","8vi sadi",["7vi sadi","10vi sadi","12vi sadi"]],
+["Colosseum kis shehar mein hai?","Rome",["Athens","Paris","Istanbul"]],
+["Industrial Revolution kis mulk se shuru hua?","Britain",["France","Germany","Amrika"]]
+],
+cricket:[
+["2023 ka ODI Cricket World Cup kis team ne jeeta?","Australia",["India","England","Pakistan"]],
+["Cricket mein duck ka kya matlab hota hai?","Zero par out hona",["Sau run banana","Ek hi over mein wicket","No ball"]],
+["ODI mein har team ko zyada se zyada kitne overs milte hain?","50",["20","40","60"]],
+["T20 mein har team ko kitne overs milte hain?","20",["10","25","50"]],
+["Pakistan ki cricket team ko kis naam se pukara jata hai?","Men in Green",["Men in Blue","Baggy Greens","Black Caps"]],
+["Wasim Akram aur Waqar Younis kis bowling ke liye mashhoor the?","Reverse swing",["Googly","Doosra","Carrom ball"]],
+["Test cricket mein sab se zyada wickets (800) kis bowler ke hain?","Muttiah Muralitharan",["Shane Warne","Anil Kumble","James Anderson"]],
+["LBW ka poora matlab kya hai?","Leg Before Wicket",["Left Before Wicket","Long Ball Wide","Leg Behind Wicket"]],
+["Ashes series kin do mulkon ke darmiyan khali jati hai?","England aur Australia",["Pakistan aur India","England aur South Africa","Australia aur New Zealand"]],
+["1992 World Cup ke final mein Pakistan ne kis team ko haraya?","England",["India","Australia","West Indies"]]
+]
+};
+CATS.forEach(function(c){if(EXTRA[c.id])c.qs=c.qs.concat(EXTRA[c.id]);});
+var all=[];CATS.forEach(function(c){all=all.concat(c.qs);});
+CATS.push({id:"mix",name:"Sab Mix",sub:"Har mauzu se",glyph:"?",h:48,qs:all});
+
+var LEVEL_EVERY=10;
+var app=document.getElementById("app");
+var state=null, timerId=null, deadline=0;
+var best={};
+try{best=JSON.parse(localStorage.getItem("burhanquiz.best")||"{}")||{};}catch(e){best={};}
+function saveBest(){try{localStorage.setItem("burhanquiz.best",JSON.stringify(best));}catch(e){}}
+function $(s){return document.querySelector(s);}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function levelTime(n){return Math.max(12,21-n);}
+
+/* endless maths: numbers grow with the level */
+function genMath(level){
+  var d=Math.min(level,15),t=rnd(0,5),a,b,ans,q;
+  if(t===0){a=rnd(10+d*3,40+d*12);b=rnd(10+d*3,40+d*12);ans=a+b;q=a+" + "+b+" kitne hote hain?";}
+  else if(t===1){a=rnd(40+d*8,120+d*30);b=rnd(10,a-5);ans=a-b;q=a+" − "+b+" kitne hote hain?";}
+  else if(t===2){a=rnd(3,9+d);b=rnd(3,9+Math.floor(d/2));ans=a*b;q=a+" × "+b+" kitne hote hain?";}
+  else if(t===3){b=rnd(2,5+Math.floor(d/2));ans=rnd(3,10+d);a=b*ans;q=a+" ÷ "+b+" kitne hote hain?";}
+  else if(t===4){var p=[10,20,25,50][rnd(0,3)];var n=rnd(2,12+d)*20;ans=n*p/100;q=n+" ka "+p+"% kitna hai?";}
+  else{a=rnd(2,9+d);ans=a*a;q=a+"² (square) kitna hota hai?";}
+  var seen={};seen[ans]=1;var wr=[],guard=0,w;
+  while(wr.length<3&&guard<80){guard++;w=ans+rnd(1,10)*(Math.random()<0.5?-1:1);if(w<0||seen[w])continue;seen[w]=1;wr.push(String(w));}
+  while(wr.length<3){wr.push(String(ans+wr.length+11));}
+  return {q:q,ans:String(ans),opts:shuffle([String(ans)].concat(wr)),note:""};
+}
+/* every question of a subject is used once before any repeats */
+function draw(s){
+  var id=s.cat.id;
+  if((id==="math"&&Math.random()<0.7)||(id==="mix"&&Math.random()<0.2))return genMath(s.level);
+  if(!s.queue.length){
+    s.queue=shuffle(s.cat.qs);
+    if(s.last&&s.queue.length>1&&s.queue[s.queue.length-1][0]===s.last){
+      var t=s.queue.pop();s.queue.unshift(t);
+    }
+  }
+  var r=s.queue.pop();
+  s.last=r[0];
+  return {q:r[0],ans:r[1],opts:shuffle([r[1]].concat(r[2])),note:r[3]||""};
+}
+function fiftyLabel(s){return "50-50"+(s.fifty>1?" ×"+s.fifty:"");}
+
+/* ---------- home ---------- */
+function home(){
+  stopTimer(); state=null;
+  app.innerHTML=
+   '<header><p class="eyebrow">Sawal jawab game</p>'+
+   '<h1>Burhan <span>Quiz</span></h1>'+
+   '<p class="lead">Sawal kabhi khatam nahi hote. Jitni der chaho khelte raho, aur jitna jaldi sahi jawab doge utne zyada points milenge. Rukna ho to Khatam karo dabao.</p></header>'+
+   '<ul class="rules"><li>Beshumar sawal</li><li>Har sawal 20 second</li><li>Har 10 sahi par level up</li><li>Streak par bonus</li></ul>'+
+   '<section class="grid" aria-label="Mauzu chuno">'+CATS.map(tile).join("")+'</section>'+
+   '<p class="credit">Burhan ke liye banaya gaya.</p>';
+  var tiles=app.querySelectorAll(".tile");
+  for(var i=0;i<tiles.length;i++){tiles[i].addEventListener("click",function(){start(this.getAttribute("data-id"));});}
+}
+function tile(c){
+  var b=best[c.id];
+  var sub=c.id==="math"?c.sub+" · beshumar sawal":c.sub+" · "+c.qs.length+" sawal";
+  return '<button class="tile" data-id="'+c.id+'" style="--h:'+c.h+'">'+
+    '<span class="mark" aria-hidden="true">'+c.glyph+'</span>'+
+    '<span class="tname">'+c.name+'</span>'+
+    '<span class="tsub">'+sub+'</span>'+
+    '<span class="tbest">'+(b!=null?'Best: '+b+' points':'Abhi khela nahi')+'</span></button>';
+}
+
+/* ---------- quiz ---------- */
+function start(id){
+  var cat=CATS.filter(function(c){return c.id===id;})[0];
+  state={cat:cat,queue:[],cur:null,last:null,asked:0,level:1,time:levelTime(1),score:0,right:0,streak:0,maxStreak:0,locked:false,fifty:2,wrong:[],screen:"quiz"};
+  showQ();
+}
+function showQ(){
+  var s=state;
+  s.locked=false;
+  var q=s.cur=draw(s);
+  var opts=q.opts.map(function(o,k){
+    return '<button class="opt" data-k="'+k+'"><kbd>'+"ABCD".charAt(k)+'</kbd><span>'+o+'</span></button>';
+  }).join("");
+  var toNext=s.right%LEVEL_EVERY;
+  app.innerHTML=
+   '<div class="qhead"><button class="ghost" id="quit">Khatam karo</button>'+
+   '<div class="stats"><span>Score <b id="sc">'+s.score+'</b></span><span>Streak <b id="st">'+s.streak+'</b></span></div></div>'+
+   '<div class="prog" role="progressbar" aria-label="Agle level tak" aria-valuemin="0" aria-valuemax="'+LEVEL_EVERY+'" aria-valuenow="'+toNext+'"><div class="progfill" style="width:'+(toNext/LEVEL_EVERY*100)+'%"></div></div>'+
+   '<p class="qmeta"><span>'+s.cat.name+' · Level '+s.level+' · Sawal '+(s.asked+1)+'</span><span class="timer" id="tnum">'+s.time+'</span></p>'+
+   '<div class="tbar"><div id="tfill"></div></div>'+
+   '<h2 class="question">'+q.q+'</h2>'+
+   '<div class="opts" id="opts">'+opts+'</div>'+
+   '<p class="fb" id="fb" aria-live="polite"></p>'+
+   '<div class="actions"><button class="ghost" id="fifty"'+(s.fifty<1?' disabled':'')+'>'+fiftyLabel(s)+'</button>'+
+   '<button class="primary" id="next" hidden>Agla sawal</button></div>';
+  $("#quit").addEventListener("click",finish);
+  $("#fifty").addEventListener("click",fifty);
+  $("#next").addEventListener("click",showQ);
+  var bs=app.querySelectorAll(".opt");
+  for(var i=0;i<bs.length;i++){bs[i].addEventListener("click",function(){reveal(parseInt(this.getAttribute("data-k"),10));});}
+  startTimer();
+}
+function startTimer(){stopTimer();deadline=performance.now()+state.time*1000;timerId=setInterval(tick,100);tick();}
+function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
+function left(){return Math.max(0,(deadline-performance.now())/1000);}
+function tick(){
+  var l=left(),f=$("#tfill"),n=$("#tnum");
+  if(!f||!n||!state)return;
+  f.style.width=(l/state.time*100)+"%";
+  n.textContent=Math.ceil(l);
+  f.parentNode.className=l<=5?"tbar low":"tbar";
+  if(l<=0)reveal(-1);
+}
+function fifty(){
+  var s=state;
+  if(!s||s.locked||s.fifty<1)return;
+  s.fifty--;
+  var q=s.cur,ci=q.opts.indexOf(q.ans);
+  var wrong=[];q.opts.forEach(function(o,k){if(k!==ci)wrong.push(k);});
+  var bs=app.querySelectorAll(".opt");
+  shuffle(wrong).slice(0,2).forEach(function(k){bs[k].disabled=true;bs[k].classList.add("gone");});
+  var fb=$("#fifty");fb.disabled=s.fifty<1;fb.textContent=fiftyLabel(s);
+}
+function reveal(k){
+  var s=state;
+  if(!s||s.locked)return;
+  s.locked=true;s.asked++;
+  var remain=left();stopTimer();
+  var q=s.cur,ci=q.opts.indexOf(q.ans);
+  var bs=app.querySelectorAll(".opt");
+  for(var i=0;i<bs.length;i++){
+    bs[i].disabled=true;
+    if(i===ci)bs[i].classList.add("correct");
+    else if(i===k)bs[i].classList.add("wrong");
+  }
+  var fb=$("#fb"),note=q.note?'<small>'+q.note+'</small>':'';
+  if(k===ci){
+    var pts=10+(s.level-1)*2+Math.min(10,Math.ceil(remain/2));
+    s.score+=pts;s.right++;s.streak++;
+    if(s.streak>s.maxStreak)s.maxStreak=s.streak;
+    var line='Sahi! +'+pts+' points';
+    if(s.streak>=3)line+=' · '+s.streak+' sahi lagataar';
+    if(s.right%LEVEL_EVERY===0){
+      s.level++;s.time=levelTime(s.level);s.fifty++;
+      line+=' · Level '+s.level+'! +1 50-50';
+    }
+    fb.innerHTML='<span class="ok">'+line+'</span>'+note;
+  }else{
+    s.streak=0;s.wrong.push({q:q.q,a:q.ans});
+    fb.innerHTML='<span class="no">'+(k===-1?'Waqt khatam!':'Ghalat.')+'</span> Sahi jawab: '+q.ans+note;
+  }
+  $("#sc").textContent=s.score;
+  $("#st").textContent=s.streak;
+  $("#fifty").disabled=true;
+  var nx=$("#next");nx.hidden=false;nx.focus();
+}
+
+/* ---------- finish ---------- */
+function finish(){
+  var s=state;
+  if(!s)return;
+  if(s.asked===0){home();return;}
+  s.screen="result";stopTimer();
+  var prev=best[s.cat.id],isBest=(prev==null||s.score>prev);
+  if(isBest){best[s.cat.id]=s.score;saveBest();}
+  var msg=s.right>=30?"Kamaal! Tum to quiz ke badshah ho.":
+          s.right>=15?"Bohat khoob! Zabardast ilm hai.":
+          s.right>=5?"Acha khele. Ek aur round khelo.":
+                     "Koi baat nahi, practice se behtar hoga.";
+  var wr=s.wrong.slice(-8);
+  var wrongHtml=wr.length?
+    '<h3>Aakhri ghalat sawal</h3><ul class="review">'+wr.map(function(w){return '<li>'+w.q+'<br><b>'+w.a+'</b></li>';}).join("")+'</ul>':'';
+  app.innerHTML=
+   '<div class="score"><span class="unit">'+s.cat.name+' · Level '+s.level+' · Total points</span>'+
+   '<span class="big">'+s.score+'</span>'+
+   (isBest?'<span class="newbest">Naya best score</span>':'')+
+   '<p class="msg">'+msg+'</p></div>'+
+   '<dl class="facts"><div><dt>Sahi</dt><dd>'+s.right+' / '+s.asked+'</dd></div>'+
+   '<div><dt>Best streak</dt><dd>'+s.maxStreak+'</dd></div>'+
+   '<div><dt>Best score</dt><dd>'+best[s.cat.id]+'</dd></div></dl>'+
+   '<div class="row"><button class="primary" id="again">Dobara khelo</button><button class="ghost" id="home">Mauzu badlo</button></div>'+
+   wrongHtml;
+  $("#again").addEventListener("click",function(){start(s.cat.id);});
+  $("#home").addEventListener("click",home);
+}
+
+document.addEventListener("keydown",function(e){
+  if(!state||state.screen!=="quiz"||state.locked||e.ctrlKey||e.metaKey||e.altKey)return;
+  var k="1234".indexOf(e.key);
+  if(k<0)k="abcd".indexOf(e.key.toLowerCase());
+  if(k>=0){
+    var b=app.querySelectorAll(".opt")[k];
+    if(b&&!b.disabled)reveal(k);
+  }
+});
+
+home();
+})();
+</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});}</script>
+
+
+</body>
+</html>
